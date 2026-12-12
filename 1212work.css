@@ -114,5 +114,7 @@ details {
 	.Grid > div { background: #222; }
 	.Grid img { opacity: 0; transition: opacity .3s; }
 	.Grid > div:hover img,
-	.Grid > div:focus img { opacity: 1; }
+	.Grid > div:focus-within img { opacity: 1; }
 }
+
+.Grid a { display: block; width: 100%; height: 100%; }
