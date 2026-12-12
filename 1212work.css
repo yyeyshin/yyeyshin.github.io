@@ -3,7 +3,7 @@
 body {
 			font-family: 'Noto Sans KR', sans-serif;
 			background-color: black;
-			color: white;
+			color: black;
 			line-height: 1.7;
 			
 			
@@ -20,7 +20,7 @@ body {
 	}
 
     .Grid>div{
-    	background: black;
+    	background: white;
     	padding: 10px;
     }
       
@@ -91,7 +91,7 @@ details {
 
 .back {
 
-	color: white;
+	color: black;
 	text-decoration: none;
 	text-align: left;
 }
@@ -111,7 +111,7 @@ details {
 
 /* 마우스가 있는 컴퓨터에서만: 올리기 전엔 빈 네모, 올리면 작업 */
 @media (hover: hover) and (pointer: fine) {
-	.Grid > div { background: #222; }
+	.Grid > div { background: #eee; }
 	.Grid img { opacity: 0; transition: opacity .3s; }
 	.Grid > div:hover img,
 	.Grid > div:focus-within img { opacity: 1; }
