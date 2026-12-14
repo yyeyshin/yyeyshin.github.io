@@ -18,6 +18,7 @@ article { padding: 16px 20px 24px; border-bottom: 1px solid #ddd; }
 .meta { display: grid; grid-template-columns: 2fr 1fr 80px; gap: 12px; margin-top: 10px; }
 .meta span:last-child { text-align: right; }
 @media (max-width: 600px) { .strip img { height: 220px; } }
+h2 { margin: 0; padding: 40px 20px 8px; font-size: 24px; font-weight: 500; border-bottom: 1px solid #111; }
 </style>
 </head>
 <body>
@@ -26,6 +27,7 @@ article { padding: 16px 20px 24px; border-bottom: 1px solid #ddd; }
 <script>
 // 작업 목록: title(제목), category(분류)를 고치면 됩니다. images에 사진을 더하면 옆으로 이어집니다.
 const works = [
+  { title: "아니 에르노 『사건』 편집디자인", year: "2026", category: "편집디자인 2", link: "detail.html?id=annie", images: ["annie.jpeg", "anniein1.jpeg"] },
   { title: "낭만혁명 내한 공연 포스터", year: "2025", category: "Poster", link: "detail.html?id=roman", images: ["roman.png"] },
   { title: "이노토모 내한 공연 포스터", year: "2025", category: "Poster", link: "detail.html?id=inotomo", images: ["inotomo.png"] },
   { title: "공중극장", year: "2024–2025", category: "Card News", link: "gongjung.html", images: ["4.png", "5.png", "6.png", "7.png", "8.png", "9.png", "10.png", "11.png", "12.png", "jan.png", "feb.png"] },
@@ -54,8 +56,17 @@ function el(tag, parent, text) {
 	parent.append(e);
 	return e;
 }
+const sections = {};
+function section(year) {
+	const y = year.slice(-4);
+	if (!sections[y]) {
+		sections[y] = document.createElement("section");
+		el("h2", sections[y], y);
+	}
+	return sections[y];
+}
 const items = works.map(w => {
-	const item = el("article", list), link = el("a", item);
+	const item = el("article", section(w.year)), link = el("a", item);
 	link.href = w.link;
 	const strip = el("div", link);
 	strip.className = "strip";
@@ -68,6 +79,7 @@ const items = works.map(w => {
 	for (const v of [w.title, w.category, w.year]) el("span", meta, v);
 	return item;
 });
+Object.keys(sections).sort().reverse().forEach(y => list.append(sections[y]));
 const categories = ["All", ...new Set(works.map(w => w.category).filter(Boolean))];
 for (const c of categories) {
 	const b = el("button", header, c);
@@ -75,6 +87,7 @@ for (const c of categories) {
 	b.onclick = () => {
 		header.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
 		items.forEach((item, i) => item.hidden = c !== "All" && works[i].category !== c);
+		Object.values(sections).forEach(s => s.hidden = !s.querySelector("article:not([hidden])"));
 	};
 }
 </script>
