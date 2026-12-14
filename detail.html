@@ -30,10 +30,10 @@ dl { margin: 0; } dt { color: #888; } dd { margin: 0 0 16px; white-space: pre-li
 // 빈 칸("")인 항목은 화면에 안 보입니다.
 const works = {
 "annie": {
-	images: ["annie.jpeg", "anniein1.jpeg"],
-	title: "아니 에르노 『사건』 편집디자인", year: "2026",
-	text: "2026년 편집디자인 2 수업 작업입니다.",
-	client: "", category: "Editorial Design", scope: "Book Design", credit: "Design. 윤예신"
+	images: ["annie.jpeg", "anniein1.jpeg", "mid1.jpeg", "mid2.jpeg", "queer.jpeg"],
+	title: "민음사 세계 문학 전집 리디자인: 우리가 그렇게 이상한가요? 시리즈", year: "2026",
+	text: "‘우리가 그렇게 이상한가요?’라는 슬로건으로 퀴어와 페미니즘을 관통하는 문학 세 권을 리디자인했다.",
+	size: "425*425", client: "", category: "Editorial Design", scope: "Book Design", credit: "Design. 윤예신"
 },
 "jan": {
 	images: ["jan.png"],
@@ -217,7 +217,7 @@ if (w) {
 	$("title").textContent = w.title;
 	$("year").textContent = w.year;
 	$("text").textContent = w.text;
-	for (const [key, label] of [["client","Client"],["category","Category"],["scope","Work Scope"],["credit","Credit"]]) {
+	for (const [key, label] of [["size","Size"],["client","Client"],["category","Category"],["scope","Work Scope"],["credit","Credit"]]) {
 		if (!w[key]) continue;
 		const dt = document.createElement("dt"), dd = document.createElement("dd");
 		dt.textContent = label; dd.textContent = w[key];
