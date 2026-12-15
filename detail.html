@@ -242,7 +242,8 @@ if (w) {
 }
 </script>
 <script>
-// PDF를 페이지 나눔 없이 긴 한 장으로 저장합니다.
+// PDF를 가로 A4 한 장에 맞춰 저장합니다. 검은 배경은 아래 값을 true로 바꾸세요.
+const PDF_DARK = false;
 function loadScript(src) {
 	return new Promise((ok, fail) => {
 		const s = document.createElement("script");
@@ -256,27 +257,61 @@ async function savePDF(btn) {
 	try {
 		if (!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
 		if (!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-		const sheet = document.createElement("div");
-		sheet.style.cssText = "position:absolute;left:-10000px;top:0;width:1100px;background:#fff;padding:0 0 20px;";
-		const imgs = [...document.querySelectorAll("#images img")].map(src => {
+		const W = 1123, H = 794, P = 24, G = 8;
+		const ink = PDF_DARK ? "#fff" : "#111", bg = PDF_DARK ? "#000" : "#fff", val = PDF_DARK ? "#bbb" : "#e4e4e4";
+		const q = s => document.querySelector(s);
+		const cells = [["Title", q(".info h1").textContent], ["Year", (q(".info > div:first-child > div") || {}).textContent || ""]];
+		document.querySelectorAll(".info dt").forEach(dt => cells.push([dt.textContent, dt.nextElementSibling.textContent]));
+		const shown = cells.filter(c => c[1].trim());
+		const text = (q(".info p") || {}).textContent || "";
+
+		const el = (css, parent, html) => {
+			const e = document.createElement("div");
+			e.style.cssText = css;
+			if (html !== undefined) e.textContent = html;
+			parent.append(e);
+			return e;
+		};
+		const sheet = el("position:absolute;left:-10000px;top:0;width:" + W + "px;height:" + H + "px;box-sizing:border-box;padding:" + P + "px;background:" + bg +
+			";color:" + ink + ";font:500 11px/1.45 'Noto Sans KR',sans-serif;display:flex;flex-direction:column;gap:" + G * 2 + "px;overflow:hidden", document.body);
+		const head = el("display:grid;gap:6px " + G + "px;grid-template-columns:2fr repeat(" + (shown.length - 1) + ",1fr)", sheet);
+		shown.forEach(c => el("background:#fff;color:#111;border:1px solid #111;padding:4px 8px", head, c[0]));
+		shown.forEach(c => el("background:" + val + ";color:#111;padding:4px 8px;white-space:pre-line", head, c[1].trim()));
+		const body = el("flex:1;min-height:0;display:flex;gap:16px", sheet);
+		let box = null;
+		if (text.trim()) box = el("flex:none;width:240px;align-self:flex-start;box-sizing:border-box;padding:10px;background:#fff;color:#111;border:1px solid #111;overflow:hidden;white-space:pre-line;font-size:12px;line-height:1.55", body, text.trim());
+		const area = el("flex:1;min-width:0;min-height:0", body);
+
+		const imgs = [...document.querySelectorAll("#images img")].map(s => {
 			const img = new Image();
-			img.src = src.currentSrc || src.src;
-			img.style.cssText = "display:block;width:100%;height:auto;margin:0 0 16px;";
-			sheet.append(img);
-			return new Promise(done => { img.onload = img.onerror = done; });
+			img.src = s.currentSrc || s.src;
+			return new Promise(done => { img.onload = img.onerror = () => done(img); });
 		});
-		const info = document.querySelector(".info").cloneNode(true);
-		info.style.borderTop = "0"; info.style.marginTop = "0";
-		sheet.append(info);
-		document.body.append(sheet);
-		await Promise.all(imgs);
+		const loaded = (await Promise.all(imgs)).filter(i => i.naturalWidth);
 		if (document.fonts) await document.fonts.ready;
-		const canvas = await html2canvas(sheet, { scale: 1, backgroundColor: "#fff", useCORS: true });
+
+		if (box) {
+			box.style.maxHeight = body.clientHeight + "px";
+			let fs = 12;
+			while (box.scrollHeight > box.clientHeight && fs > 6) box.style.fontSize = (fs -= 0.5) + "px";
+		}
+		const aw = area.clientWidth, ah = area.clientHeight, n = loaded.length;
+		let best = { c: 1, r: n, s: -1 };
+		for (let c = 1; c <= n; c++) {
+			const r = Math.ceil(n / c), cw = (aw - (c - 1) * G) / c, ch = (ah - (r - 1) * G) / r;
+			const s = loaded.reduce((sum, i) => { const a = i.naturalWidth / i.naturalHeight, w = Math.min(cw, ch * a); return sum + w * w / a; }, 0);
+			if (s > best.s) best = { c, r, s };
+		}
+		area.style.cssText += ";display:grid;gap:" + G + "px;grid-template-columns:repeat(" + best.c + ",1fr);grid-template-rows:repeat(" + best.r + ",1fr)";
+		loaded.forEach(i => {
+			i.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;min-width:0;min-height:0";
+			el("min-width:0;min-height:0;overflow:hidden", area).append(i);
+		});
+
+		const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: bg, useCORS: true });
 		sheet.remove();
-		const k = Math.min(1, 18000 / canvas.height);
-		const w = canvas.width * k, h = canvas.height * k;
-		const pdf = new window.jspdf.jsPDF({ unit: "px", format: [w, h], orientation: w > h ? "l" : "p", hotfixes: ["px_scaling"] });
-		pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, w, h);
+		const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+		pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 297, 210);
 		pdf.save((document.title || "work") + ".pdf");
 	} catch (e) {
 		window.print();   // 실패하면 인쇄 창으로 대신 열기
