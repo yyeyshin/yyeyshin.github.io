@@ -242,8 +242,7 @@ if (w) {
 }
 </script>
 <script>
-// PDF를 가로 A4 한 장에 맞춰 저장합니다. 검은 배경은 아래 값을 true로 바꾸세요.
-const PDF_DARK = false;
+// PDF를 가로 A4 한 장에 맞춰 저장합니다. (왼쪽: 사진 / 오른쪽: 글)
 function loadScript(src) {
 	return new Promise((ok, fail) => {
 		const s = document.createElement("script");
@@ -257,58 +256,70 @@ async function savePDF(btn) {
 	try {
 		if (!window.html2canvas) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
 		if (!window.jspdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-		const W = 1123, H = 794, P = 24, G = 8;
-		const ink = PDF_DARK ? "#fff" : "#111", bg = PDF_DARK ? "#000" : "#fff", val = PDF_DARK ? "#bbb" : "#e4e4e4";
+		const W = 1123, H = 794, P = 28, G = 12, TEXT_W = 380, BG = "#f5f5f5";
 		const q = s => document.querySelector(s);
-		const cells = [["Title", q(".info h1").textContent], ["Year", (q(".info > div:first-child > div") || {}).textContent || ""]];
-		document.querySelectorAll(".info dt").forEach(dt => cells.push([dt.textContent, dt.nextElementSibling.textContent]));
-		const shown = cells.filter(c => c[1].trim());
-		const text = (q(".info p") || {}).textContent || "";
+		const year = ((q(".info > div:first-child > div") || {}).textContent || "").trim();
+		const title = q(".info h1").textContent.trim();
+		const text = ((q(".info p") || {}).textContent || "").trim();
+		const meta = [...document.querySelectorAll(".info dt")].map(dt => [dt.textContent, dt.nextElementSibling.textContent.trim()]).filter(m => m[1]);
 
-		const el = (css, parent, html) => {
+		const el = (css, parent, txt) => {
 			const e = document.createElement("div");
 			e.style.cssText = css;
-			if (html !== undefined) e.textContent = html;
+			if (txt !== undefined) e.textContent = txt;
 			parent.append(e);
 			return e;
 		};
-		const sheet = el("position:absolute;left:-10000px;top:0;width:" + W + "px;height:" + H + "px;box-sizing:border-box;padding:" + P + "px;background:" + bg +
-			";color:" + ink + ";font:500 11px/1.45 'Noto Sans KR',sans-serif;display:flex;flex-direction:column;gap:" + G * 2 + "px;overflow:hidden", document.body);
-		const head = el("display:grid;gap:6px " + G + "px;grid-template-columns:2fr repeat(" + (shown.length - 1) + ",1fr)", sheet);
-		shown.forEach(c => el("background:#fff;color:#111;border:1px solid #111;padding:4px 8px", head, c[0]));
-		shown.forEach(c => el("background:" + val + ";color:#111;padding:4px 8px;white-space:pre-line", head, c[1].trim()));
-		const body = el("flex:1;min-height:0;display:flex;gap:16px", sheet);
-		let box = null;
-		if (text.trim()) box = el("flex:none;width:240px;align-self:flex-start;box-sizing:border-box;padding:10px;background:#fff;color:#111;border:1px solid #111;overflow:hidden;white-space:pre-line;font-size:12px;line-height:1.55", body, text.trim());
-		const area = el("flex:1;min-width:0;min-height:0", body);
+		const sheet = el("position:absolute;left:-10000px;top:0;width:" + W + "px;height:" + H + "px;box-sizing:border-box;padding:" + P + "px;background:" + BG +
+			";color:#111;font:400 12px/1.6 'Noto Sans KR',sans-serif;display:flex;gap:28px;overflow:hidden", document.body);
+		const left = el("flex:1;min-width:0;min-height:0", sheet);
+		const right = el("flex:none;width:" + TEXT_W + "px;overflow:hidden;display:flex;flex-direction:column;gap:14px", sheet);
+		if (year) el("font-size:1.2em", right, year);
+		el("font-size:1.2em;font-weight:500", right, title);
+		if (text) el("white-space:pre-line", right, text);
+		if (meta.length) {
+			const m = el("margin-top:auto;color:#777;display:grid;grid-template-columns:auto 1fr;gap:2px 14px", right);
+			meta.forEach(([k, v]) => { el("", m, k); el("color:#111;white-space:pre-line", m, v); });
+		}
 
-		const imgs = [...document.querySelectorAll("#images img")].map(s => {
+		const loaded = (await Promise.all([...document.querySelectorAll("#images img")].map(s => {
 			const img = new Image();
 			img.src = s.currentSrc || s.src;
 			return new Promise(done => { img.onload = img.onerror = () => done(img); });
-		});
-		const loaded = (await Promise.all(imgs)).filter(i => i.naturalWidth);
+		}))).filter(i => i.naturalWidth);
 		if (document.fonts) await document.fonts.ready;
 
-		if (box) {
-			box.style.maxHeight = body.clientHeight + "px";
-			let fs = 12;
-			while (box.scrollHeight > box.clientHeight && fs > 6) box.style.fontSize = (fs -= 0.5) + "px";
-		}
-		const aw = area.clientWidth, ah = area.clientHeight, n = loaded.length;
-		let best = { c: 1, r: n, s: -1 };
-		for (let c = 1; c <= n; c++) {
-			const r = Math.ceil(n / c), cw = (aw - (c - 1) * G) / c, ch = (ah - (r - 1) * G) / r;
-			const s = loaded.reduce((sum, i) => { const a = i.naturalWidth / i.naturalHeight, w = Math.min(cw, ch * a); return sum + w * w / a; }, 0);
-			if (s > best.s) best = { c, r, s };
-		}
-		area.style.cssText += ";display:grid;gap:" + G + "px;grid-template-columns:repeat(" + best.c + ",1fr);grid-template-rows:repeat(" + best.r + ",1fr)";
-		loaded.forEach(i => {
-			i.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;min-width:0;min-height:0";
-			el("min-width:0;min-height:0;overflow:hidden", area).append(i);
-		});
+		// 오른쪽 글: 칸에 안 들어가면 글자를 조금씩 줄여요
+		let fs = 14;
+		right.style.fontSize = fs + "px";
+		while (right.scrollHeight > right.clientHeight && fs > 6) right.style.fontSize = (fs -= 0.5) + "px";
 
-		const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: bg, useCORS: true });
+		// 왼쪽 사진: 첫 장은 크게(전체가 다 보이게), 나머지는 아래에 2장씩
+		const aw = left.clientWidth, ah = left.clientHeight, n = loaded.length;
+		const asp = i => i.naturalWidth / i.naturalHeight;
+		const area = (w, h, a) => { const x = Math.min(w, h * a); return x * x / a; };
+		const rest = loaded.slice(1), cols = rest.length > 6 ? 4 : 2, rows = Math.ceil(rest.length / cols);
+		let ht = ah;
+		if (rest.length) {
+			let bestScore = -1;
+			for (let h = ah * 0.3; h <= ah * 0.9; h += ah * 0.01) {
+				const hb = ah - h - G, cw = (aw - (cols - 1) * G) / cols, ch = (hb - (rows - 1) * G) / rows;
+				const score = 2 * area(aw, h, asp(loaded[0])) + rest.reduce((s, i) => s + area(cw, ch, asp(i)), 0);
+				if (score > bestScore) { bestScore = score; ht = h; }
+			}
+		}
+		const fit = (img, parent, w, h) => {
+			img.style.cssText = "display:block;width:100%;height:100%;object-fit:contain;object-position:left top";
+			el("width:" + (typeof w === "number" ? w + "px" : w) + ";height:" + h + "px;overflow:hidden", parent).append(img);
+		};
+		if (n) fit(loaded[0], left, aw, ht);
+		if (rest.length) {
+			const hb = ah - ht - G, ch = (hb - (rows - 1) * G) / rows;
+			const grid = el("margin-top:" + G + "px;display:grid;gap:" + G + "px;grid-template-columns:repeat(" + cols + ",1fr)", left);
+			rest.forEach(i => fit(i, grid, "100%", ch));
+		}
+
+		const canvas = await html2canvas(sheet, { scale: 2, backgroundColor: BG, useCORS: true });
 		sheet.remove();
 		const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
 		pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 297, 210);
