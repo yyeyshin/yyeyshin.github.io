@@ -6,35 +6,33 @@
 <title>Work</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root { --w: 7vh; --h: 26vh; --t: 2vh; --R: 92vh; }
+:root { --w: 7vh; --h: 26vh; --t: 2vh; --R: 92vh; --sc: 2; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: #fff; color: #111; font: 500 14px/1.4 "Noto Sans KR", sans-serif; }
 a { color: inherit; text-decoration: none; }
 .back { position: fixed; top: 20px; left: 20px; z-index: 20; }
 .hint { position: fixed; bottom: 4vh; left: 50%; transform: translateX(-50%); color: #888; letter-spacing: .1em; }
 .stage { position: fixed; inset: 0; touch-action: none; }
 .fan { position: absolute; left: 50%; top: 170vh; }
-.item { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0;
+.item { --ar: .5; position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0;
 	transform: rotate(var(--a)) translateY(calc(-1 * var(--R))) translate(-50%, -100%); }
 .item:hover { z-index: 10; }
-.book { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transform-origin: 50% 100%;
-	transition: transform .55s cubic-bezier(.2, .8, .2, 1); }
+.book { --bw: var(--w); position: absolute; top: 0; height: 100%; width: var(--bw); left: calc(50% - var(--bw) / 2); transform-style: preserve-3d; transform-origin: 50% 100%;
+	transition: transform .55s cubic-bezier(.2, .8, .2, 1), width .55s cubic-bezier(.2, .8, .2, 1), left .55s cubic-bezier(.2, .8, .2, 1); }
 .book > div { position: absolute; background: #e4e4e4; }
 .f { inset: 0; background: #f2f2f2; transform: translateZ(calc(var(--t) / 2)); }
-.f img { width: 100%; height: 100%; object-fit: contain; display: block; transition: opacity .4s; }
-.s { top: 0; height: 100%; width: var(--t); left: calc(50% - var(--t) / 2); }
-.r { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); }
-.l { transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); }
-.title { position: absolute; left: 50%; bottom: calc(var(--h) * 2 + 4vh); transform: translateX(-50%); writing-mode: vertical-rl;
+.f img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.s { top: 0; height: 100%; width: var(--t); }
+.r { left: calc(100% - var(--t) / 2); transform: rotateY(90deg); }
+.l { left: calc(var(--t) / -2); transform: rotateY(-90deg); }
+.title { position: absolute; left: 50%; bottom: calc(var(--h) * var(--sc) + 4vh); transform: translateX(-50%); writing-mode: vertical-rl;
 	max-height: 18vh; letter-spacing: .15em; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
 @media (hover: hover) {
-	.f img { opacity: 0; }
-	.item:hover .f img { opacity: 1; }
-	.item:hover .book { transform: perspective(1400px) translateY(-3vh) rotateY(-26deg) scale(2); }
+	.item:hover .book { --bw: calc(var(--h) * var(--ar)); transform: perspective(1400px) translateY(-3vh) rotateY(-26deg) scale(var(--sc)); }
 	.item:hover .title { opacity: 1; }
 }
 @media (hover: none) {
 	.item.mid .title { opacity: 1; }
-	.item.mid .book { transform: scale(1.6); }
+	.item.mid .book { --bw: calc(var(--h) * var(--ar)); transform: scale(1.5); }
 }
 </style>
 </head>
@@ -75,7 +73,9 @@ const items = works.map(w => {
 	a.href = w.link;
 	a.setAttribute("aria-label", w.title + " " + w.year);
 	a.innerHTML = '<div class="book"><div class="f"><img alt=""></div><div class="s r"></div><div class="s l"></div></div><div class="title"></div>';
-	a.querySelector("img").src = w.images[0];
+	const img = a.querySelector("img");
+	img.onload = () => a.style.setProperty("--ar", Math.max(0.3, Math.min(2, img.naturalWidth / img.naturalHeight)));
+	img.src = w.images[0];
 	a.querySelector(".title").textContent = w.title;
 	fan.append(a);
 	return a;
